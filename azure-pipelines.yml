@@ -1,0 +1,41 @@
+# Same flow as MatchForecast: Test stage (backend tests + frontend build), then Deploy on the same VPS agent.
+# The agent pool is MatchForecast's self-hosted agent on the Lightsail server; both apps deploy from it.
+trigger:
+  branches: { include: [ main ] }
+
+pr: none   # Public repo: pull requests from forks must not run code on the production server
+
+pool: matchforecast-vps
+
+stages:
+- stage: Test
+  jobs:
+  - job: Backend
+    steps:
+    - task: UseDotNet@2
+      inputs: { packageType: sdk, version: 10.x }
+    - script: python3 scripts/question-spacing.py
+      displayName: Question mark spacing (comments and UI text)
+    - script: dotnet test tests/TrMarket.Tests/TrMarket.Tests.csproj -c Release
+      displayName: Backend tests (includes the missing-migration check)
+
+  - job: Frontend
+    steps:
+    - task: UseNode@1
+      inputs: { version: 22.x }   # same as the Dockerfile (node:22-alpine)
+    - script: npm ci --ignore-scripts --no-audit --no-fund && npm run build
+      workingDirectory: frontend
+      displayName: Angular build
+
+- stage: Deploy
+  dependsOn: Test
+  jobs:
+  - job: Deploy
+    steps:
+    - checkout: none
+    # One-time setup on the server: git clone <repo> /opt/trmarket and create /opt/trmarket/.env (see docker-compose.prod.yml).
+    - script: |
+        cd /opt/trmarket
+        git pull --ff-only
+        docker compose -f docker-compose.prod.yml up -d --build
+      displayName: Deploy

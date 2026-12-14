@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TrMarket.Common/TrMarket.Common.csproj" />
+    <Project Path="src/TrMarket.Data/TrMarket.Data.csproj" />
+    <Project Path="src/TrMarket.Logger/TrMarket.Logger.csproj" />
+    <Project Path="src/TrMarket.Api/TrMarket.Api.csproj" />
+    <Project Path="src/TrMarket.Worker/TrMarket.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TrMarket.Tests/TrMarket.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,18 @@
+{
+  "/v1": {
+    "target": "http://localhost:5080",
+    "secure": false
+  },
+  "/healthz": {
+    "target": "http://localhost:5080",
+    "secure": false
+  },
+  "/scalar": {
+    "target": "http://localhost:5080",
+    "secure": false
+  },
+  "/openapi": {
+    "target": "http://localhost:5080",
+    "secure": false
+  }
+}

@@ -1,0 +1,19 @@
+<Project>
+  <!--
+    One version for every project (same idea as MatchForecast). It shows up in the assemblies, in the API startup log
+    and in the web UI footer (frontend package.json "version"); raise them together (SemVer: major.minor.patch).
+  -->
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Every public property does not need a doc comment; types and methods do. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+</Project>

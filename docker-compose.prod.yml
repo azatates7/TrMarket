@@ -1,0 +1,78 @@
+# Production: docker compose -f docker-compose.prod.yml up -d --build
+#
+# Required in the server's .env file (never committed):
+#   MARKET_DB=Host=<POOLER-HOST>.pooler.supabase.com;Port=5432;Database=postgres;Username=trmarket_app.<PROJECT-REF>;Password=...;SSL Mode=Require
+#   JWT_SIGNING_KEY=<at least 32 random characters, e.g. openssl rand -base64 48>
+#   QWEN_API_KEY=<Model Studio API key>
+#   TRMARKET_TUNNEL_TOKEN=<Cloudflare Tunnel token for this site>
+# Optional (admin error e-mails; can reuse MatchForecast's Gmail app password):
+#   SMTP_ENABLED=true
+#   SMTP_USERNAME=<gmail address>
+#   SMTP_PASSWORD=<Gmail app password>
+#   SMTP_ADMIN_EMAIL=<where errors go>
+#
+# Request path: Cloudflare -> cloudflared -> web (nginx: Angular UI, proxies /v1, /healthz, /scalar, /openapi) -> api.
+# Startup order: the API applies pending migrations (and the seed accounts in them) before it becomes healthy;
+# the Worker starts after that and also waits on its own until no migration is pending.
+#
+# "name" keeps this stack separate from MatchForecast's containers and networks on the same server.
+name: trmarket
+
+x-smtp: &smtp
+  Smtp__Enabled: "${SMTP_ENABLED:-false}"
+  Smtp__Username: "${SMTP_USERNAME:-}"
+  Smtp__Password: "${SMTP_PASSWORD:-}"
+  Smtp__AdminEmails__0: "${SMTP_ADMIN_EMAIL:-}"
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: src/TrMarket.Api/Dockerfile
+    restart: unless-stopped
+    environment:
+      <<: *smtp
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Market: "${MARKET_DB:?MARKET_DB is not set};Maximum Pool Size=10"
+      Jwt__SigningKey: "${JWT_SIGNING_KEY:?JWT_SIGNING_KEY is not set}"
+      # Reachable only through the tunnel, so CF-Connecting-IP is the real client IP (rate limits per person, not per proxy).
+      Network__TrustCloudflareHeader: "true"
+    volumes: ["./logs/api:/app/logs"]
+    # Liveness only: the process is up and serving. start_period covers the migration step at startup.
+    # /healthz/ready (database reachable) is for external monitoring, not for restarting the container.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  worker:
+    build:
+      context: .
+      dockerfile: src/TrMarket.Worker/Dockerfile
+    restart: unless-stopped
+    environment:
+      <<: *smtp
+      DOTNET_ENVIRONMENT: Production
+      ConnectionStrings__Market: "${MARKET_DB:?MARKET_DB is not set};Maximum Pool Size=5"
+      Qwen__ApiKey: "${QWEN_API_KEY:?QWEN_API_KEY is not set}"
+    volumes: ["./logs/worker:/app/logs"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on: [api]
+    # No ports: reachable from outside only through the Cloudflare Tunnel below.
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: "${TRMARKET_TUNNEL_TOKEN:?TRMARKET_TUNNEL_TOKEN is not set}"
+    restart: unless-stopped
+    depends_on: [web]
+    # Cloudflare dashboard, public hostname: <domain> -> http://web:80

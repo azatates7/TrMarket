@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Enums, event field records, DTOs and plan rules. No package or database dependency. -->
+
+</Project>
